@@ -586,7 +586,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## 🙋 Support
 
 For issues and questions:
-- 📧 Email: sdaryan@gmail.com
+- 📧 Email: your.email@example.com
 - 🐛 Issues: [GitHub Issues](https://github.com/yourusername/rahkaran-sdk/issues)
 - 💬 Discussions: [GitHub Discussions](https://github.com/yourusername/rahkaran-sdk/discussions)
 

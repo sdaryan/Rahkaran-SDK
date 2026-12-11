@@ -10,7 +10,6 @@ setup(
     long_description=long_description,
     long_description_content_type="text/markdown",
     author="Your Name",
-    author_email="your.email@example.com",
     url="https://github.com/yourusername/rahkaran-sdk",
     license="MIT",
     packages=find_packages(),
