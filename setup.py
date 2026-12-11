@@ -1,51 +1,14 @@
+from pathlib import Path
 from setuptools import setup, find_packages
 
-with open("README.md", "r", encoding="utf-8") as fh:
-    long_description = fh.read()
-
+repo = 'https://github.com/sdaryan/Rahkaran-SDK'
 setup(
-    name="rahkaran-sdk",
-    version="1.0.0",
-    description="🚀 SDK حرفه‌ای برای سیستم ERP راهکاران | Professional SDK for Rahkaran ERP System",
-    long_description=long_description,
-    long_description_content_type="text/markdown",
-    author="Your Name",
-    url="https://github.com/yourusername/rahkaran-sdk",
-    license="MIT",
-    packages=find_packages(),
-    install_requires=[
-        "requests>=2.28.0",
-        "pydantic>=2.0.0",
-        "python-dateutil>=2.8.2",
-    ],
-    extras_require={
-        "dev": [
-            "pytest>=7.0",
-            "pytest-cov>=4.0",
-            "black>=23.0",
-            "flake8>=6.0",
-            "isort>=5.0",
-            "mypy>=1.0",
-            "sphinx>=6.0",
-        ],
-    },
-    classifiers=[
-        "Programming Language :: Python :: 3",
-        "Programming Language :: Python :: 3.8",
-        "Programming Language :: Python :: 3.9",
-        "Programming Language :: Python :: 3.10",
-        "Programming Language :: Python :: 3.11",
-        "License :: OSI Approved :: MIT License",
-        "Operating System :: OS Independent",
-        "Development Status :: 5 - Production/Stable",
-        "Intended Audience :: Developers",
-        "Topic :: Software Development :: Libraries :: Python Modules",
-    ],
-    python_requires=">=3.8",
-    keywords="rahkaran erp sdk python client api",
-    project_urls={
-        "Bug Reports": "https://github.com/yourusername/rahkaran-sdk/issues",
-        "Documentation": "https://github.com/yourusername/rahkaran-sdk#readme",
-        "Source Code": "https://github.com/yourusername/rahkaran-sdk",
-    },
+    name='rahkaran-sdk', version='1.1.0rc1',
+    description='Python client for selected Rahkaran retail and logistics services',
+    long_description=Path(__file__).with_name('README.md').read_text(encoding='utf-8'),
+    long_description_content_type='text/markdown', author='Rahkaran SDK Contributors',
+    url=repo, license='MIT', packages=find_packages(include=['rahkaran_sdk', 'rahkaran_sdk.*']),
+    python_requires='>=3.8', install_requires=['requests>=2.28.0', 'pydantic>=2.0.0', 'python-dateutil>=2.8.2'],
+    extras_require={'dev': ['pytest>=7', 'pytest-cov>=4', 'black>=23', 'flake8>=6', 'isort>=5', 'mypy>=1', 'sphinx>=6']},
+    project_urls={'Issues': repo+'/issues', 'Documentation': repo+'#readme'},
 )

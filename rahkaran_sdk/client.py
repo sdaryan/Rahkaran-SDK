@@ -3,12 +3,12 @@
 Main Rahkaran SDK Client
 """
 
+import json
 import requests
 import logging
 import time
 from datetime import datetime
-from typing import Optional, Dict, List, Any, Union
-from urllib.parse import urljoin
+from typing import Optional, Dict, List, Any, Union, Iterator
 
 from .urls import URLs
 from .exceptions import (
@@ -83,6 +83,8 @@ class RahkaranClient:
             max_retries: حداکثر تلاش‌های مجدد | Maximum retry attempts
             retry_backoff: ضریب تاخیر بین تلاش‌ها | Backoff factor between retries
         """
+        if max_retries < 1 or timeout <= 0 or retry_backoff < 0:
+            raise ValueError('Require max_retries >= 1, timeout > 0 and retry_backoff >= 0')
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.max_retries = max_retries
@@ -93,8 +95,6 @@ class RahkaranClient:
 
         if not verify_ssl:
             self.session.verify = False
-            import urllib3
-            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
         if cookies:
             self.session.cookies.update(cookies)
@@ -106,11 +106,20 @@ class RahkaranClient:
                 "Some operations may fail."
             )
 
+    def __enter__(self):
+        return self
+
+    def close(self):
+        self.session.close()
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+
     def _setup_headers(self) -> None:
         """تنظیم headers درخواست‌ها"""
         self.session.headers.update({
             "Content-Type": "application/json",
-            "User-Agent": "RahkaranSDK/1.0 (Python)",
+            "User-Agent": "RahkaranSDK/1.1.0rc1 (Python)",
             "Accept": "application/json",
         })
 
@@ -157,7 +166,9 @@ class RahkaranClient:
         url = URLs.build_url(self.base_url, endpoint)
         time_out = time_out or self.timeout
 
-        for attempt in range(self.max_retries):
+        attempts = self.max_retries if method.upper() == 'GET' else 1
+        kwargs.setdefault('allow_redirects', False)
+        for attempt in range(attempts):
             try:
                 response = self.session.request(
                     method,
@@ -173,8 +184,8 @@ class RahkaranClient:
                     f"Request timed out after {time_out} seconds"
                 )
             except requests.ConnectionError as e:
-                if attempt < self.max_retries - 1:
-                    wait_time = self.retry_backoff ** attempt
+                if attempt < attempts - 1:
+                    wait_time = self.retry_backoff * 2 ** attempt
                     logger.warning(
                         f"Connection error, retrying in {wait_time}s... "
                         f"(attempt {attempt + 1}/{self.max_retries})"
@@ -191,6 +202,8 @@ class RahkaranClient:
         Handle response and check for errors.
         """
         # مدیریت خطاهای HTTP
+        if 300 <= response.status_code < 400:
+            raise RahkaranClientError(f'Unexpected redirect ({response.status_code}); check base_url')
         if response.status_code == 401 or response.status_code == 403:
             raise RahkaranAuthError(
                 f"Unauthorized ({response.status_code}): {response.text[:200]}"
@@ -212,16 +225,16 @@ class RahkaranClient:
             # حذف BOM اگر وجود داشت
             text = response.text
             if text.startswith("\ufeff"):
-                text = text[1:]
+                return json.loads(text[1:])
 
             return response.json()
         except ValueError:
-            logger.warning(f"Failed to parse JSON response: {response.text[:100]}")
+            logger.warning('Expected JSON but received non-JSON content')
             return {"raw_text": response.text}
 
     # ==================== Retail / ESales APIs ====================
 
-    def get_retail_shops(self) -> Dict[str, Any]:
+    def get_retail_shops(self, with_stores: bool = True) -> Dict[str, Any]:
         """
         دریافت لیست فروشگاه‌های خرده‌فروشی
         Fetch list of retail shops.
@@ -229,7 +242,7 @@ class RahkaranClient:
         Returns:
             {'result': [{'id': 6, 'name': 'فروشگاه اصلی', ...}, ...]}
         """
-        return self._request("GET", URLs.GET_RETAIL_SHOPS)
+        return self._request('GET', URLs.GET_RETAIL_SHOPS, params={'withStores': str(with_stores).lower()})
 
     def get_warehouses(self) -> List[Dict[str, Any]]:
         """
@@ -239,8 +252,9 @@ class RahkaranClient:
         Returns:
             لیست انبارها | List of warehouses
         """
-        result = self._request("GET", URLs.GET_WAREHOUSES)
-        return result.get("result", [])
+        return [dict(store, shop_id=shop.get('id'), shop_name=shop.get('name'))
+                for shop in self.get_retail_shops()['result']
+                for store in (shop.get('stores') or [])]
 
     def get_products(
         self,
@@ -260,12 +274,32 @@ class RahkaranClient:
         Returns:
             {'result': [...], 'rowCount': int}
         """
-        params = {
-            "store": store_id,
-            "skip": skip,
-            "take": take,
-        }
+        if skip < 0 or take < 1:
+            raise ValueError('Require skip >= 0 and take >= 1')
+        params = {'storeId': store_id, 'from': skip, 'numberOfRecords': take}
         return self._request("GET", URLs.GET_PRODUCTS, params=params)
+
+    def iter_products(self, store_id: int, page_size: int = 100, *, offset: int = 0,
+                      limit: Optional[int] = None) -> Iterator[Dict[str, Any]]:
+        """Read lazily; advance by the number returned, even on capped servers."""
+        if page_size < 1 or offset < 0 or (limit is not None and limit < 0):
+            raise ValueError('Invalid pagination bounds')
+        previous = None
+        while limit is None or limit > 0:
+            size = page_size if limit is None else min(page_size, limit)
+            data = self.get_products(store_id, offset, size)
+            rows = data.get('result') if isinstance(data, dict) else None
+            if not isinstance(rows, list) or len(rows) > size:
+                raise RahkaranClientError('Unexpected product page')
+            if not rows:
+                return
+            if rows == previous:
+                raise RahkaranClientError('Server repeated the previous product page')
+            previous = rows
+            yield from rows
+            offset += len(rows)
+            if limit is not None:
+                limit -= len(rows)
 
     def get_all_products(self, store_id: int) -> List[Dict[str, Any]]:
         """
@@ -278,31 +312,16 @@ class RahkaranClient:
         Returns:
             لیست تمام محصولات | List of all products
         """
-        all_products = []
-        skip = 0
-        take = 100
-
-        while True:
-            response = self.get_products(store_id, skip, take)
-            products = response.get("result", [])
-
-            if not products:
-                break
-
-            all_products.extend(products)
-            skip += take
-
-        logger.info(f"✓ Fetched {len(all_products)} products")
-        return all_products
+        return list(self.iter_products(store_id))
 
     def get_product(self, product_id: int) -> Dict[str, Any]:
         """
         دریافت محصول واحد
         Fetch a single product by ID.
         """
-        return self._request("GET", URLs.GET_PRODUCT, params={"id": product_id})
+        return self._request("GET", URLs.GET_PRODUCT, params={"Id": product_id})
 
-    def get_remaining(self, store_id: int, product_id: int) -> Dict[str, Any]:
+    def get_remaining(self, store_id: int, product_id: int, tracking_factor_id: Optional[int] = None) -> Dict[str, Any]:
         """
         دریافت موجودی محصول
         Get remaining stock for a product in a store.
@@ -318,13 +337,17 @@ class RahkaranClient:
             "storeId": store_id,
             "productId": product_id,
         }
-        return self._request("GET", URLs.GET_REMAINING, params=params)
+        if tracking_factor_id is not None:
+            params['trackingFactorId'] = tracking_factor_id
+        return self._request('POST', URLs.GET_REMAINING, json=params)
 
     def get_price(
         self,
         retail_shop_id: int,
         product_id: int,
         unit_id: int,
+        customer_id: Optional[int] = None,
+        quantity: float = 1,
     ) -> Dict[str, Any]:
         """
         دریافت قیمت محصول
@@ -338,17 +361,14 @@ class RahkaranClient:
         Returns:
             {'result': {'price': 100000, 'currency': 'IRR'}}
         """
-        params = {
-            "retailShopId": retail_shop_id,
-            "productId": product_id,
-            "unitId": unit_id,
-        }
-        return self._request("GET", URLs.GET_PRICE, params=params)
+        item = dict(itemId=product_id, productId=product_id, unitId=unit_id, quantity=quantity)
+        return self.get_batch_prices(retail_shop_id, [item], customer_id)
 
     def get_batch_prices(
         self,
         retail_shop_id: int,
-        items: List[Dict[str, int]],
+        items: List[Dict[str, Any]],
+        customer_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         دریافت قیمت‌های متعدد محصولات
@@ -360,7 +380,8 @@ class RahkaranClient:
         """
         payload = {
             "retailShopId": retail_shop_id,
-            "items": items,
+            "customerId": customer_id or 0,
+            "items": [dict({'itemId': row['productId'], 'quantity': 1}, **row) for row in items],
         }
         return self._request("POST", URLs.GET_PRICE, json=payload)
 
@@ -780,6 +801,12 @@ class RahkaranClient:
             else {"voucher": voucher_payload}
         )
         return self._request("POST", URLs.REGISTER_VOUCHER, json=payload)
+
+    def get_tracking_factors(self):
+        return self._request('GET', URLs.GET_TRACKING_FACTORS)
+
+    def is_voucher_exists(self, voucher_id: int):
+        return self._request('POST', URLs.IS_VOUCHER_EXISTS, json={'voucherID': voucher_id})
 
     def get_part_by_code(self, code: str) -> Dict[str, Any]:
         """

@@ -50,7 +50,7 @@
    - احساسات و چرایی را توضیح دهید
 
 2. **از مدیران تماس بگیرید**
-   - ایمیل: [maintainers@example.com]
+   - برای دریافت مسیر تماس خصوصی با نگه‌دارنده، به پروفایل [sdaryan](https://github.com/sdaryan) مراجعه کنید؛ جزئیات محرمانه را در Issue عمومی ننویسید.
    - ابدی: [report-form-url]
 
 3. **شکایت را مستند کنید**
@@ -116,7 +116,7 @@ If you witness inappropriate behavior:
    - Explain your feelings and concerns
 
 2. **Contact Maintainers**
-   - Email: [maintainers@example.com]
+   - Consult the [maintainer profile](https://github.com/sdaryan) for a private contact route; do not post sensitive details in a public issue.
    - Form: [report-form-url]
 
 3. **Document the Issue**

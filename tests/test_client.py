@@ -172,7 +172,7 @@ class TestRahkaranClientMethods(unittest.TestCase):
     def test_get_warehouses(self, mock_request):
         """تست دریافت انبارها"""
         mock_request.return_value = {
-            "result": [{"id": 9, "name": "انبار اصلی"}]
+            "result": [{"id": 2, "name": "فروشگاه", "stores": [{"id": 9, "name": "انبار اصلی"}]}]
         }
         
         result = self.client.get_warehouses()

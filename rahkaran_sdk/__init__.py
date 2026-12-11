@@ -29,9 +29,8 @@ from .constants import (
     RetailSalesOrderStatus,
 )
 
-__version__ = "1.0.0"
-__author__ = "Your Name"
-__email__ = "your.email@example.com"
+__version__ = "1.1.0rc1"
+__author__ = "Rahkaran SDK Contributors"
 __license__ = "MIT"
 __description__ = "Professional SDK for Rahkaran ERP System"
 
