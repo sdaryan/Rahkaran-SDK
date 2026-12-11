@@ -3,10 +3,9 @@
 Main Rahkaran SDK Client
 """
 
-import json
+from . import _transport
 import requests
 import logging
-import time
 from datetime import datetime
 from typing import Optional, Dict, List, Any, Union, Iterator
 
@@ -85,7 +84,7 @@ class RahkaranClient:
         """
         if max_retries < 1 or timeout <= 0 or retry_backoff < 0:
             raise ValueError('Require max_retries >= 1, timeout > 0 and retry_backoff >= 0')
-        self.base_url = base_url.rstrip("/")
+        self.base_url = _transport.deployment_url(base_url)
         self.timeout = timeout
         self.max_retries = max_retries
         self.retry_backoff = retry_backoff
@@ -135,7 +134,7 @@ class RahkaranClient:
             )
 
         try:
-            logger.info(f"Authenticating user: {username}")
+            logger.info("Authenticating ERP session")
             auth = RahkaranAuth()
             result = auth.login(self.base_url, username, password)
 
@@ -144,13 +143,12 @@ class RahkaranClient:
                 self.session.cookies.update(cookies)
                 logger.info("✓ Authentication successful")
             else:
-                error_msg = result.get("error", "Unknown login error")
-                raise RahkaranAuthError(f"Authentication failed: {error_msg}")
+                raise RahkaranAuthError("Authentication rejected by helper")
 
         except RahkaranAuthError:
             raise
-        except Exception as e:
-            raise RahkaranAuthError(f"Authentication process failed: {str(e)}")
+        except Exception:
+            raise RahkaranAuthError("Authentication process failed") from None
 
     def _request(
         self,
@@ -166,71 +164,16 @@ class RahkaranClient:
         url = URLs.build_url(self.base_url, endpoint)
         time_out = time_out or self.timeout
 
-        attempts = self.max_retries if method.upper() == 'GET' else 1
-        kwargs.setdefault('allow_redirects', False)
-        for attempt in range(attempts):
-            try:
-                response = self.session.request(
-                    method,
-                    url,
-                    timeout=time_out,
-                    **kwargs,
-                )
-
-                return self._handle_response(response)
-
-            except requests.Timeout:
-                raise RahkaranTimeoutError(
-                    f"Request timed out after {time_out} seconds"
-                )
-            except requests.ConnectionError as e:
-                if attempt < attempts - 1:
-                    wait_time = self.retry_backoff * 2 ** attempt
-                    logger.warning(
-                        f"Connection error, retrying in {wait_time}s... "
-                        f"(attempt {attempt + 1}/{self.max_retries})"
-                    )
-                    time.sleep(wait_time)
-                else:
-                    raise RahkaranNetworkError(f"Network error: {str(e)}")
-            except requests.RequestException as e:
-                raise RahkaranNetworkError(f"Request failed: {str(e)}")
+        response = _transport.send(self.session, method, url, time_out,
+                                   self.max_retries, self.retry_backoff, kwargs)
+        return self._handle_response(response)
 
     def _handle_response(self, response: requests.Response) -> Dict[str, Any]:
         """
         مدیریت پاسخ و بررسی خطاها
         Handle response and check for errors.
         """
-        # مدیریت خطاهای HTTP
-        if 300 <= response.status_code < 400:
-            raise RahkaranClientError(f'Unexpected redirect ({response.status_code}); check base_url')
-        if response.status_code == 401 or response.status_code == 403:
-            raise RahkaranAuthError(
-                f"Unauthorized ({response.status_code}): {response.text[:200]}"
-            )
-        elif response.status_code >= 500:
-            raise RahkaranServerError(
-                f"Server Error ({response.status_code}): {response.text[:200]}"
-            )
-        elif response.status_code >= 400:
-            raise RahkaranClientError(
-                f"Client Error ({response.status_code}): {response.text[:200]}"
-            )
-
-        # پردازش پاسخ
-        if not response.content:
-            return {}
-
-        try:
-            # حذف BOM اگر وجود داشت
-            text = response.text
-            if text.startswith("\ufeff"):
-                return json.loads(text[1:])
-
-            return response.json()
-        except ValueError:
-            logger.warning('Expected JSON but received non-JSON content')
-            return {"raw_text": response.text}
+        return _transport.decode(response)
 
     # ==================== Retail / ESales APIs ====================
 

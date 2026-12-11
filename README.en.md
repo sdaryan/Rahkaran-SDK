@@ -1,4 +1,8 @@
-# Rahkaran SDK · English guide
+# Rahkaran-SDK
+
+![Animated service map of the Python client and Rahkaran ERP](docs/media/rahkaran-sdk.gif)
+
+[4K motion graphic](docs/media/rahkaran-sdk.mp4) · [Renderer source](tools/render_hero.py)
 
 [راهنمای فارسی](README.md) | Release candidate `1.1.0rc1` | [Changes](CHANGELOG.md)
 
@@ -16,7 +20,7 @@ source .venv/bin/activate
 python -m pip install .
 ```
 
-Alternatively install the supplied wheel with `python -m pip install ./rahkaran_sdk-1.1.0rc1-py3-none-any.whl`. No PyPI release is assumed.
+To build a wheel locally, run `python -m pip wheel --no-deps . -w dist`. No PyPI release is assumed.
 
 Set `RAHKARAN_URL` to your authorized HTTPS deployment URL, including its tenant path but excluding `/Services`. Set `RAHKARAN_COOKIES_JSON` to a JSON object containing active session cookies (shape: `{"cookie_name":"cookie_value"}`). Treat the values as passwords: never commit or log them.
 
@@ -54,5 +58,7 @@ The Python `skip/take` arguments are unchanged, but now map to `from/numberOfRec
 ```sh
 python -m unittest discover -s tests -v
 ```
+
+HTTP exceptions report the status, not the ERP response body. A deployment URL must not contain user information, a query or a fragment. This restriction does not affect method-level query parameters.
 
 Tests use mocked responses; no live deployment is certified. Before production, compare the stock and price of a known product with the ERP in staging. [Client source](rahkaran_sdk/client.py) · [Service paths](rahkaran_sdk/urls.py) · [Project license](LICENSE)

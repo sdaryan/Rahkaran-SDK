@@ -72,7 +72,7 @@ class TestRahkaranClientRequests(unittest.TestCase):
         """تست درخواست موفق"""
         mock_response = Mock()
         mock_response.status_code = 200
-        mock_response.text = '{"result": [{"id": 1, "name": "Test"}]}'
+        mock_response.content = b'{"result": [{"id": 1, "name": "Test"}]}'
         mock_response.json.return_value = {"result": [{"id": 1, "name": "Test"}]}
         mock_request.return_value = mock_response
         

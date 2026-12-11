@@ -1,2 +1,1 @@
 rahkaran_sdk
-tests

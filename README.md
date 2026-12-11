@@ -1,4 +1,8 @@
-# Rahkaran SDK · راهنمای فارسی
+# Rahkaran-SDK
+
+![نقشهٔ متحرک ارتباط کلاینت پایتون با سرویس‌های راهکاران](docs/media/rahkaran-sdk.gif)
+
+[ویدیوی 4K](docs/media/rahkaran-sdk.mp4) · [کد تولید انیمیشن](tools/render_hero.py)
 
 [English guide](README.en.md) | نسخهٔ پیشنهادی `1.1.0rc1` | [تغییرات](CHANGELOG.md)
 
@@ -54,5 +58,7 @@ python -m pip install git+https://github.com/mmdmirh/Rahkaran_login_webservice.g
 ```sh
 python -m unittest discover -s tests -v
 ```
+
+در خطاهای HTTP، کد وضعیت گزارش می‌شود، نه بدنهٔ پاسخ ERP. نشانی استقرار نباید شامل نام کاربری، رمز، query یا fragment باشد. این محدودیت روی پارامترهای جست‌وجوی متدها اثری ندارد.
 
 آزمون‌ها بدون اتصال به ERP هستند. پیش از بهره‌برداری، موجودی و قیمت یک کالای شناخته‌شده را در محیط آزمایشی با خود راهکاران مقایسه کنید. [کد کلاینت](rahkaran_sdk/client.py) · [مسیرها](rahkaran_sdk/urls.py) · [مجوز پروژه](LICENSE)
