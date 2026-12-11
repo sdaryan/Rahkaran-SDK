@@ -583,12 +583,3 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-## 🙋 Support
-
-For issues and questions:
-- 🐛 Issues: [GitHub Issues](https://github.com/yourusername/rahkaran-sdk/issues)
-- 💬 Discussions: [GitHub Discussions](https://github.com/yourusername/rahkaran-sdk/discussions)
-
----
-
-**Made with ❤️ for the Rahkaran community**
